@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Advisor Forum — Weekly View</title>
+<style>
+  :root{
+    --ink:#121A2E;
+    --ink-soft:#4A5470;
+    --paper:#EEF1F6;
+    --card:#FFFFFF;
+    --line:#DCE1EA;
+    --teal:#1F6F63;
+    --teal-soft:#E4F0EC;
+    --gold:#A8823B;
+    --gold-soft:#F3ECDC;
+    --future:#6B5CA5;
+    --future-soft:#EDEAF5;
+    --muted:#9AA2B5;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .display{ font-family:Georgia,"Iowan Old Style","Palatino Linotype",serif; }
+
+  header{
+    position:sticky; top:0; z-index:20;
+    background:var(--ink); color:#fff;
+    padding:16px 16px 12px;
+  }
+  .top-row{ display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+  header .eyebrow{ font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:#9BA6C4; margin-bottom:4px; }
+  header h1{ margin:0; font-size:19px; font-weight:600; }
+  header .today{ font-size:12px; color:#B7C0DA; margin-top:3px; }
+
+  .excel-btn{
+    flex:0 0 auto;
+    display:flex; align-items:center; gap:6px;
+    background:rgba(255,255,255,0.1);
+    border:1px solid rgba(255,255,255,0.18);
+    color:#fff;
+    font-size:12px; font-weight:600;
+    padding:8px 12px;
+    border-radius:9px;
+    text-decoration:none;
+    white-space:nowrap;
+  }
+  .excel-btn:active{ opacity:.7; }
+  .excel-btn svg{ width:13px; height:13px; }
+
+  /* View toggle */
+  .toggle-row{ margin-top:12px; }
+  .toggle{
+    display:flex;
+    background:rgba(255,255,255,0.08);
+    border-radius:10px;
+    padding:3px;
+    gap:3px;
+  }
+  .toggle button{
+    flex:1;
+    border:none;
+    background:transparent;
+    color:#B7C0DA;
+    font-size:12.5px;
+    font-weight:600;
+    padding:8px 0;
+    border-radius:8px;
+    cursor:pointer;
+  }
+  .toggle button.active{
+    background:#fff;
+    color:var(--ink);
+  }
+
+  /* Week strip (weekly view only) */
+  .strip-wrap{ background:var(--ink); padding:0 0 14px; }
+  .strip{ display:flex; gap:8px; overflow-x:auto; padding:0 16px; scrollbar-width:none; }
+  .strip::-webkit-scrollbar{display:none;}
+  .pill{
+    flex:0 0 auto; padding:8px 13px; border-radius:20px;
+    background:rgba(255,255,255,0.08); color:#D3D9EC;
+    font-size:12.5px; font-weight:600; white-space:nowrap; cursor:pointer;
+  }
+  .pill.active{ background:#fff; color:var(--ink); }
+  .pill .tag{ display:block; font-size:9.5px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; opacity:.65; margin-top:1px; }
+
+  /* Month nav (monthly view) */
+  .month-nav{
+    display:flex; align-items:center; justify-content:space-between;
+    background:var(--ink); padding:0 16px 14px;
+  }
+  .month-nav button{
+    background:rgba(255,255,255,0.1); border:none; color:#fff;
+    width:32px; height:32px; border-radius:8px; font-size:16px; cursor:pointer;
+  }
+  .month-nav .label{ color:#fff; font-weight:700; font-size:14px; }
+
+  main{ padding:16px; max-width:640px; margin:0 auto; padding-bottom:60px; }
+
+  .reset-row{ display:flex; justify-content:flex-end; margin-bottom:10px; }
+  .reset-btn{
+    font-size:12px; font-weight:600; color:var(--teal); background:var(--teal-soft);
+    border:none; padding:7px 12px; border-radius:8px; cursor:pointer;
+  }
+
+  .section-title{ font-size:13px; font-weight:700; color:var(--ink-soft); margin:4px 4px 8px; letter-spacing:.02em; }
+
+  /* Week card (weekly + monthly expanded) */
+  .week-card{ background:var(--card); border-radius:14px; border:1px solid var(--line); margin-bottom:14px; overflow:hidden; }
+  .week-card .band{ height:5px; }
+  .week-card.this .band{ background:var(--teal); }
+  .week-card.last .band{ background:var(--gold); }
+  .week-card.other .band{ background:var(--future); }
+
+  .week-head{ display:flex; align-items:center; justify-content:space-between; padding:13px 16px; cursor:pointer; }
+  .week-head .label{ font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+  .week-card.this .label{ color:var(--teal); }
+  .week-card.last .label{ color:var(--gold); }
+  .week-card.other .label{ color:var(--future); }
+  .week-head .range{ font-size:16px; font-weight:700; }
+  .week-head .count{ font-size:11.5px; color:var(--muted); font-weight:600; margin-top:2px; }
+  .chevron{ font-size:12px; color:var(--muted); transition:transform .15s ease; }
+  .week-card.expanded .chevron{ transform:rotate(180deg); }
+
+  .week-body{ display:none; }
+  .week-card.expanded .week-body{ display:block; }
+
+  .channel{ border-top:1px solid var(--line); padding:12px 16px; }
+  .channel-name{ font-size:12.5px; font-weight:700; color:var(--ink-soft); margin-bottom:6px; }
+  .channel ul{ margin:0; padding-left:18px; }
+  .channel li{ font-size:14px; line-height:1.5; margin-bottom:2px; }
+  .channel .empty{ font-size:13px; color:var(--muted); font-style:italic; }
+
+  /* Yearly grid */
+  .year-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .month-tile{
+    background:var(--card); border:1px solid var(--line); border-radius:12px;
+    padding:14px; cursor:pointer;
+  }
+  .month-tile.has-data{ border-color:var(--teal); }
+  .month-tile .m-label{ font-size:14px; font-weight:700; margin-bottom:6px; }
+  .month-tile .m-count{ font-size:22px; font-weight:700; font-family:Georgia,serif; }
+  .month-tile .m-sub{ font-size:11px; color:var(--muted); margin-top:2px; }
+  .month-tile.empty{ opacity:.5; }
+
+  footer{ text-align:center; font-size:11.5px; color:#8B93A8; padding:20px 16px 30px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="top-row">
+    <div>
+      <div class="eyebrow">Advisor Forum · Marketing Calendar</div>
+      <h1 class="display">M's Monday Brief</h1>
+      <div class="today" id="todayLine"></div>
+    </div>
+    <a class="excel-btn" href="#" id="excelLink" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 3v18M16 3v18M3 12h18"/></svg>
+      Open Sheet
+    </a>
+  </div>
+  <div class="toggle-row">
+    <div class="toggle" id="viewToggle">
+      <button data-view="weekly" class="active">Weekly</button>
+      <button data-view="monthly">Monthly</button>
+      <button data-view="yearly">Yearly</button>
+    </div>
+  </div>
+</header>
+
+<div id="subnav"></div>
+
+<main>
+  <div class="reset-row" id="resetRow" style="display:none;">
+    <button class="reset-btn" id="resetBtn">This Week / Last Week</button>
+  </div>
+  <div id="content"></div>
+</main>
+
+<footer>Demo data — not connected to a live file yet. "Open Sheet" will link to your real Excel/SharePoint file once provided.</footer>
+
+<script>
+// ---------- DUMMY DATA ----------
+const weeks = [
+  { start: "2026-07-27", data: {
+      "Email": ["Bond Brief: Multisector/PYLD Microcall Reminder","ABM – REFLX at LPL","LPL Focus Booth Promotion","Advisor Forum Email","ABM – SMA Easy Button","Private Markets Digest","MUNIFLEX Quarterly Commentary"],
+      "Events": ["Bond Brief: Multisector/PYLD","Lotfi – National Call with Rockefeller","PCG/SFO PFLEX Microcall with Jason Duko"],
+      "Web (FA Home Page)": ["Banner: Accrued Interest (Lotfi)","Income Fund Update","PIMCO Perspectives","Real Estate Outlook","Secular Outlook"],
+      "AssetTV": ["Accrued Interest – Perspectives"],
+      "Paid Social": ["Accrued Interest","ETF","Real Estate Outlook","Lotfi"],
+      "Paid Search": ["Trademark","Income","Munis","ETFs","Alts","Marquee Content","Advisor Forum (playbook)"],
+      "Paid Media": ["Y! Finance ETF Report sponsorship — VettaFi & Captivate"],
+      "Podcast": [],
+      "Advisor Forum Theme of the Week": ["Real Estate Outlook","Accrued Interest / CRE","PYLD Microcall Register","Feature: REFLX / PYLD"]
+  }},
+  { start: "2026-08-03", data: {
+      "Email": ["M: Lotfi","T: PFLEX Quarterly Commentary"],
+      "Events": ["TR: PCG Del Mar Racetrack"],
+      "Web (FA Home Page)": ["PIMCO Perspectives","Real Estate Outlook","Secular Outlook"],
+      "AssetTV": ["Lotfi Accrued Interest Episode"],
+      "Paid Social": ["Accrued Interest","ETF","Cyclical/Secular","Lotfi"],
+      "Paid Search": ["Trademark","Income","Munis","ETFs","Alts","Marquee Content","Advisor Forum (playbook)"],
+      "Paid Media": [],
+      "Podcast": ["PIMCO Perspectives — Marc and Pramol"],
+      "Advisor Forum Theme of the Week": ["PIMCO Perspectives","Marc and Pramol","Advisor Playbook Chart","Macro Signposts"]
+  }},
+  { start: "2026-08-10", data: {
+      "Email": [],
+      "Events": ["LPL Focus in San Diego — August 3th–12th"],
+      "Web (FA Home Page)": [],
+      "AssetTV": ["Andrew Balls Accrued Interest Episode"],
+      "Paid Social": ["Accrued Interest","ETF","Cyclical/Secular","Lotfi"],
+      "Paid Search": ["Trademark","Income","Munis","ETFs","Alts","Marquee Content","Advisor Forum (playbook)"],
+      "Paid Media": [],
+      "Podcast": ["Andrew Balls"],
+      "Advisor Forum Theme of the Week": ["Andrew Balls Podcast","Andrew Balls Video","Advisor Playbook Chart"]
+  }},
+  { start: "2026-08-17", data: {
+      "Email": [],
+      "Events": ["Fidelity Active Trader Webinar w/ Adam Browne & Brian Leach — Featuring PYLD","PCG Cincinnati Open Tennis Event"],
+      "Web (FA Home Page)": [],
+      "AssetTV": [],
+      "Paid Social": ["Accrued Interest","ETF","Cyclical/Secular","Lotfi"],
+      "Paid Search": ["Trademark","Income","Munis","ETFs","Alts","Marquee Content","Advisor Forum (playbook)"],
+      "Paid Media": [],
+      "Podcast": [],
+      "Advisor Forum Theme of the Week": ["Tiffany and Lotfi Co-Piece","Repost: Jason Steiner + Ben Ensminger-Law Podcast","Advisor Playbook Chart"]
+  }},
+  { start: "2026-08-24", data: {
+      "Email": ["LPL Follow Up 1 — Sorry we missed you","LPL Follow Up 2 — Thank you for stopping by our booth"],
+      "Events": [],
+      "Web (FA Home Page)": [],
+      "AssetTV": [],
+      "Paid Social": ["Accrued Interest","ETF","Cyclical/Secular","Lotfi"],
+      "Paid Search": ["Trademark","Income","Munis","ETFs","Alts","Marquee Content","Advisor Forum (playbook)"],
+      "Paid Media": [],
+      "Podcast": ["Devin and Anastasia"],
+      "Advisor Forum Theme of the Week": ["Advisor Playbook Chart"]
+  }},
+  { start: "2026-08-31", data: {
+      "Email": ["PMBS Launch at Wells"],
+      "Events": [],
+      "Web (FA Home Page)": [],
+      "AssetTV": [],
+      "Paid Social": ["Accrued Interest","ETF","Cyclical/Secular","Lotfi"],
+      "Paid Search": ["Trademark","Income","Munis","ETFs","Alts","Marquee Content","Advisor Forum (playbook)"],
+      "Paid Media": [],
+      "Podcast": [],
+      "Advisor Forum Theme of the Week": []
+  }},
+  { start: "2026-09-07", data: {
+      "Email": ["PMBS at Merrill — email 3"],
+      "Events": ["Austin Advisor Forum Live","FutureProof Conference"],
+      "Web (FA Home Page)": [],
+      "AssetTV": [],
+      "Paid Social": ["Accrued Interest","ETF","Cyclical/Secular","Lotfi"],
+      "Paid Search": ["Trademark","Income","Munis","ETFs","Alts","Marquee Content","Advisor Forum (playbook)"],
+      "Paid Media": [],
+      "Podcast": ["David Chubak on Ed Jones"],
+      "Advisor Forum Theme of the Week": ["David Chubak Podcast"]
+  }},
+  { start: "2026-09-14", data: {
+      "Email": [],
+      "Events": ["Institutional Investor West Coast Family Office Conference"],
+      "Web (FA Home Page)": [],
+      "AssetTV": [],
+      "Paid Social": [],
+      "Paid Search": [],
+      "Paid Media": [],
+      "Podcast": ["Cyclical / Jamie Weinstein"],
+      "Advisor Forum Theme of the Week": []
+  }}
+];
+
+// placeholder link — swap for the real file location
+document.getElementById("excelLink").href = "https://www.microsoft.com/en-us/microsoft-365/excel";
+
+// ---------- DATE HELPERS ----------
+const TODAY = new Date("2026-08-11T09:00:00"); // demo "today"
+
+function fmtRange(startStr){
+  const start = new Date(startStr + "T00:00:00");
+  const end = new Date(start); end.setDate(end.getDate()+6);
+  const opts = {month:"short", day:"numeric"};
+  return `${start.toLocaleDateString("en-US",opts)} – ${end.toLocaleDateString("en-US",opts)}`;
+}
+function fmtShort(startStr){
+  const d = new Date(startStr + "T00:00:00");
+  return d.toLocaleDateString("en-US",{month:"short", day:"numeric"});
+}
+function monthKey(startStr){
+  const d = new Date(startStr + "T00:00:00");
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
+}
+function monthLabel(key){
+  const [y,m] = key.split("-").map(Number);
+  return new Date(y, m-1, 1).toLocaleDateString("en-US",{month:"long", year:"numeric"});
+}
+function totalItems(weekObj){
+  return Object.values(weekObj.data).reduce((sum,arr)=>sum+arr.length,0);
+}
+
+function findThisWeekIndex(){
+  let idx = 0;
+  for(let i=0;i<weeks.length;i++){
+    if(new Date(weeks[i].start+"T00:00:00") <= TODAY) idx = i;
+  }
+  return idx;
+}
+const thisWeekIdx = findThisWeekIndex();
+const lastWeekIdx = thisWeekIdx - 1;
+const currentMonthKey = monthKey(weeks[thisWeekIdx].start);
+
+// build full 12-month list for the current year (for yearly view)
+const YEAR = new Date(weeks[thisWeekIdx].start).getFullYear();
+const allMonths = Array.from({length:12}, (_,i)=> `${YEAR}-${String(i+1).padStart(2,"0")}`);
+
+// ---------- STATE ----------
+let state = { view:"weekly", monthKey: currentMonthKey };
+
+// ---------- ELEMENTS ----------
+const contentEl = document.getElementById("content");
+const subnavEl = document.getElementById("subnav");
+const resetRow = document.getElementById("resetRow");
+const todayLine = document.getElementById("todayLine");
+todayLine.textContent = "Today — " + TODAY.toLocaleDateString("en-US",{weekday:"long", month:"long", day:"numeric"});
+
+// ---------- SHARED: channel block ----------
+function channelBlock(name, items){
+  const list = items.length
+    ? `<ul>${items.map(i=>`<li>${i}</li>`).join("")}</ul>`
+    : `<div class="empty">Nothing scheduled</div>`;
+  return `<div class="channel"><div class="channel-name">${name}</div>${list}</div>`;
+}
+
+function weekCardHTML(weekObj, kind, label, expanded, idx){
+  const channels = Object.entries(weekObj.data).map(([name, items]) => channelBlock(name, items)).join("");
+  return `
+    <div class="week-card ${kind} ${expanded ? "expanded":""}" data-idx="${idx}">
+      <div class="band"></div>
+      <div class="week-head" data-toggle="${idx}">
+        <div>
+          <div class="label">${label}</div>
+          <div class="range display">${fmtRange(weekObj.start)}</div>
+          <div class="count">${totalItems(weekObj)} items scheduled</div>
+        </div>
+        <div class="chevron">▾</div>
+      </div>
+      <div class="week-body">${channels}</div>
+    </div>
+  `;
+}
+
+// ---------- WEEKLY VIEW ----------
+function renderWeeklySubnav(){
+  subnavEl.innerHTML = `
+    <div class="strip-wrap">
+      <div class="strip" id="weekStrip"></div>
+    </div>`;
+  const stripEl = document.getElementById("weekStrip");
+  stripEl.innerHTML = weeks.map((w,i)=>{
+    let tag = "";
+    if(i===thisWeekIdx) tag = "This week";
+    else if(i===lastWeekIdx) tag = "Last week";
+    return `<div class="pill" data-idx="${i}">${fmtShort(w.start)}${tag ? `<span class="tag">${tag}</span>` : ""}</div>`;
+  }).join("");
+  [...stripEl.children].forEach(pill=>{
+    pill.addEventListener("click", ()=>{
+      const idx = parseInt(pill.dataset.idx,10);
+      state.weeklyFocus = (idx===thisWeekIdx) ? null : idx;
+      renderWeekly();
+    });
+  });
+}
+
+function renderWeekly(){
+  resetRow.style.display = state.weeklyFocus != null ? "flex" : "none";
+  const stripEl = document.getElementById("weekStrip");
+  if(stripEl){
+    [...stripEl.children].forEach((p,i)=> p.classList.toggle("active", state.weeklyFocus==null ? i===thisWeekIdx : i===state.weeklyFocus));
+  }
+  if(state.weeklyFocus == null){
+    contentEl.innerHTML = `
+      <div class="section-title">Your two-week snapshot</div>
+      ${weekCardHTML(weeks[thisWeekIdx], "this", "This Week", true, thisWeekIdx)}
+      ${lastWeekIdx>=0 ? weekCardHTML(weeks[lastWeekIdx], "last", "Last Week", true, lastWeekIdx) : ""}
+    `;
+  } else {
+    const idx = state.weeklyFocus;
+    const kind = idx===thisWeekIdx ? "this" : idx===lastWeekIdx ? "last" : "other";
+    const label = idx===thisWeekIdx ? "This Week" : idx===lastWeekIdx ? "Last Week" : (idx<thisWeekIdx ? "Past Week" : "Upcoming Week");
+    contentEl.innerHTML = weekCardHTML(weeks[idx], kind, label, true, idx);
+  }
+  attachExpandHandlers();
+}
+
+// ---------- MONTHLY VIEW ----------
+function renderMonthlySubnav(){
+  subnavEl.innerHTML = `
+    <div class="month-nav">
+      <button id="prevMonth">‹</button>
+      <div class="label display">${monthLabel(state.monthKey)}</div>
+      <button id="nextMonth">›</button>
+    </div>`;
+  document.getElementById("prevMonth").addEventListener("click", ()=>{
+    const i = allMonths.indexOf(state.monthKey);
+    if(i>0){ state.monthKey = allMonths[i-1]; renderAll(); }
+  });
+  document.getElementById("nextMonth").addEventListener("click", ()=>{
+    const i = allMonths.indexOf(state.monthKey);
+    if(i<allMonths.length-1){ state.monthKey = allMonths[i+1]; renderAll(); }
+  });
+}
+
+function renderMonthly(){
+  resetRow.style.display = "none";
+  const weeksInMonth = weeks
+    .map((w,i)=>({...w, idx:i}))
+    .filter(w => monthKey(w.start) === state.monthKey);
+
+  if(!weeksInMonth.length){
+    contentEl.innerHTML = `<div class="section-title">${monthLabel(state.monthKey)}</div>
+      <div class="week-card other"><div class="band"></div><div class="week-head"><div><div class="range display">No weeks scheduled</div></div></div></div>`;
+    return;
+  }
+
+  contentEl.innerHTML = `
+    <div class="section-title">${weeksInMonth.length} week${weeksInMonth.length>1?"s":""} in ${monthLabel(state.monthKey)}</div>
+    ${weeksInMonth.map(w=>{
+      const kind = w.idx===thisWeekIdx ? "this" : w.idx===lastWeekIdx ? "last" : "other";
+      const label = w.idx===thisWeekIdx ? "This Week" : w.idx===lastWeekIdx ? "Last Week" : "Week";
+      return weekCardHTML(w, kind, label, false, w.idx);
+    }).join("")}
+  `;
+  attachExpandHandlers();
+}
+
+// ---------- YEARLY VIEW ----------
+function renderYearlySubnav(){
+  subnavEl.innerHTML = "";
+}
+
+function renderYearly(){
+  resetRow.style.display = "none";
+  const tiles = allMonths.map(mk=>{
+    const weeksInMonth = weeks.filter(w=>monthKey(w.start)===mk);
+    const count = weeksInMonth.reduce((s,w)=>s+totalItems(w),0);
+    const hasData = weeksInMonth.length>0;
+    return `
+      <div class="month-tile ${hasData?"has-data":"empty"}" data-month="${mk}">
+        <div class="m-label">${monthLabel(mk).split(" ")[0]}</div>
+        <div class="m-count">${hasData ? count : "—"}</div>
+        <div class="m-sub">${hasData ? weeksInMonth.length+" week(s) tracked" : "No data"}</div>
+      </div>`;
+  }).join("");
+
+  contentEl.innerHTML = `
+    <div class="section-title">${YEAR} at a glance — tap a month to drill in</div>
+    <div class="year-grid">${tiles}</div>
+  `;
+
+  [...contentEl.querySelectorAll(".month-tile")].forEach(tile=>{
+    tile.addEventListener("click", ()=>{
+      const mk = tile.dataset.month;
+      if(!weeks.some(w=>monthKey(w.start)===mk)) return; // no data, ignore
+      state.monthKey = mk;
+      state.view = "monthly";
+      updateToggleUI();
+      renderAll();
+    });
+  });
+}
+
+// ---------- EXPAND/COLLAPSE ----------
+function attachExpandHandlers(){
+  [...contentEl.querySelectorAll(".week-head")].forEach(head=>{
+    head.addEventListener("click", ()=>{
+      head.closest(".week-card").classList.toggle("expanded");
+    });
+  });
+}
+
+// ---------- VIEW SWITCH ----------
+function updateToggleUI(){
+  [...document.querySelectorAll("#viewToggle button")].forEach(b=>{
+    b.classList.toggle("active", b.dataset.view === state.view);
+  });
+}
+
+function renderAll(){
+  if(state.view === "weekly"){
+    renderWeeklySubnav();
+    renderWeekly();
+  } else if(state.view === "monthly"){
+    renderMonthlySubnav();
+    renderMonthly();
+  } else {
+    renderYearlySubnav();
+    renderYearly();
+  }
+}
+
+document.getElementById("viewToggle").addEventListener("click", (e)=>{
+  const btn = e.target.closest("button");
+  if(!btn) return;
+  state.view = btn.dataset.view;
+  if(state.view === "weekly") state.weeklyFocus = null;
+  updateToggleUI();
+  renderAll();
+});
+
+document.getElementById("resetBtn").addEventListener("click", ()=>{
+  state.weeklyFocus = null;
+  renderWeekly();
+});
+
+renderAll();
+</script>
+
+</body>
+</html>
